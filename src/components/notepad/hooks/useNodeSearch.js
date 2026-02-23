@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react';
 import Fuse from 'fuse.js';
+import { useStore } from '../store.js';
 
-export default function useNodeSearch(nodes) {
+export default function useNodeSearch() {
     const [searchValue, setSearchValue] = useState("");
     const [searchResults, setSearchResults] = useState([]);
     const [fuse, setFuse] = useState(null);
-
+    const {
+        nodes
+    } = useStore();
 
     useEffect(() => {
         if (nodes.length > 0) {

@@ -1,10 +1,17 @@
 import React, { useState, useRef } from 'react';
 import { DEV } from "../../constants.js";
+import { useStore } from './store.js';
 
-export default function EditNodeModel({ selectedNode, setSelectedNode, onDelete, onApply }) {
+export default function EditNodeModel() {
+    const {
+            selectedNode, setSelectedNode
+    } = useStore();
+    const onDelete = useStore((state) => state.handleDelete); // If you moved this to store
+    const onApply = useStore((state) => state.handleApply);
     const [notes, setNotes] = useState(selectedNode.data.notes || "");
     const textareaRef = useRef(null);
     const highlightRef = useRef(null);
+
 
     const syncScroll = () => {
         if (textareaRef.current && highlightRef.current) {

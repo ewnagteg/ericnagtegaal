@@ -1,54 +1,43 @@
-import React from 'react';
+import { useCallback, useContext } from "react";
+import { useStore } from './store.js';
+import { useWorkerActions } from "./WorkerContext.js";
 
-export default function ConfigModel({ config, setConfig, onClose, onRun, workerState, mlWorkerState, mlOnRun, loadWorker, updatedEdges }) {
+export default function ConfigModel() {
+    const config = useStore(s => s.config);
+    const nodes = useStore(s => s.nodes);
+    const edges = useStore(s => s.edges);
+    const workerState = useStore(s => s.workerState);
+    const mlWorkerState = useStore(s => s.mlWorkerState);
+    const setConfigMenu = useStore(s => s.setConfigMenu);
+    const setConfig = useStore(s => s.setConfig);
 
-    const handleKChange = (e) => {
-        const selectedValue = parseInt(e.target.value, 10);
-        setConfig(prevConfig => ({
-            ...prevConfig,
-            k: selectedValue,
-        }));
+    const ctx = useWorkerActions();
+    console.log(ctx);
+
+    const handleChange = (e) => {
+        const { name, value, type, checked } = e.target;
+
+        const val =
+            type === "number" || type === "range" || type === "select-one"
+                ? parseFloat(value)
+                : type === "checkbox"
+                    ? checked
+                    : value;
+        setConfig({ [name]: val });
     };
 
-    const handleLambdaChange = (e) => {
-        const selectedValue = parseFloat(e.target.value);
-        setConfig(prevConfig => ({
-            ...prevConfig,
-            lambda: selectedValue,
-        }));
-    };
+    const onRun = useCallback(() => {
+        setConfigMenu(false);
+        ctx.updatePositions(nodes);
+    }, [nodes, config]);
 
-    const handleAlphaChange = (e) => {
-        const selectedValue = parseFloat(e.target.value);
-        setConfig(prevConfig => ({
-            ...prevConfig,
-            alpha: selectedValue,
-        }));
-    };
+    const handleMLRun = useCallback(() => {
+        ctx.mlUpdatePositions(nodes);
+    }, [nodes, config]);
 
-    const handleStepsChange = (e) => {
-        const selectedValue = parseInt(e.target.value, 10);
-        setConfig(prevConfig => ({
-            ...prevConfig,
-            steps: selectedValue,
-        }));
-    };
-
-    const handleNumEdgesChange = (e) => {
-        const selectedValue = parseInt(e.target.value, 10);
-        setConfig(prevConfig => ({
-            ...prevConfig,
-            numEdges: selectedValue,
-        }));
-    };
-
-    const handleUseEmbeddingsChange = (e) => {
-        const isChecked = e.target.checked;
-        setConfig((prevConfig) => ({
-            ...prevConfig,
-            useEmbeddings: isChecked,
-        }));
-    };
+    const updatedEdges = useCallback(() => {
+        ctx.updatedEdges();
+    })
 
     return (
         <div className="fixed top-0 left-0 w-full h-full bg-black bg-opacity-40 flex justify-center items-center z-50">
@@ -58,8 +47,10 @@ export default function ConfigModel({ config, setConfig, onClose, onRun, workerS
                 <p>Select number of clusters notes should be in</p>
                 <select
                     className="w-full bg-gray-800 border p-3 mb-4 mt-2 text-white rounded"
+                    type="number"
                     value={config.k}
-                    onChange={handleKChange}
+                    onChange={handleChange}
+                    name="k"
                 >
                     {Array.from({ length: 10 }, (_, i) => i + 1).map((num) => (
                         <option key={num} value={num}>
@@ -76,10 +67,11 @@ export default function ConfigModel({ config, setConfig, onClose, onRun, workerS
                     min="0.05"
                     max="10"
                     step="0.05"
-                    onChange={handleLambdaChange}
+                    name="lambda"
+                    onChange={handleChange}
                 />
-                <p className="text-white mb-6">Current Lambda: {config.lambda.toFixed(1)}</p>
-                
+                <p className="text-white mb-6">Current Lambda: {config.lambda}</p>
+
                 <p className="text-white mb-1">Select how hard to nudge nodes:</p>
                 <input
                     type="number"
@@ -88,7 +80,8 @@ export default function ConfigModel({ config, setConfig, onClose, onRun, workerS
                     min="0.05"
                     max="10"
                     step="any"
-                    onChange={handleAlphaChange}
+                    name="alpha"
+                    onChange={handleChange}
                 />
 
                 <p className="text-white mb-1 mt-6">Select number of steps to run algorithm</p>
@@ -99,7 +92,8 @@ export default function ConfigModel({ config, setConfig, onClose, onRun, workerS
                     min="1"
                     max="200"
                     step="1"
-                    onChange={handleStepsChange}
+                    name="steps"
+                    onChange={handleChange}
                 />
                 <p className="text-white mb-6">Current Steps: {config.steps}</p>
 
@@ -113,7 +107,7 @@ export default function ConfigModel({ config, setConfig, onClose, onRun, workerS
                     </button>
                     <button
                         className="text-gray-300 bg-gray-700 px-3 py-1 ml-4 hover:bg-gray-800 transition rounded"
-                        onClick={onClose}
+                        onClick={() => setConfigMenu(false)}
                     >
                         Close
                     </button>
@@ -126,7 +120,8 @@ export default function ConfigModel({ config, setConfig, onClose, onRun, workerS
                                 type="checkbox"
                                 className="mr-2"
                                 checked={config.useEmbeddings || false}
-                                onChange={handleUseEmbeddingsChange}
+                                name="useEmbeddings"
+                                onChange={handleChange}
                             />
                             Enable Embeddings
                         </label>
@@ -139,7 +134,7 @@ export default function ConfigModel({ config, setConfig, onClose, onRun, workerS
                     <div className="mt-4 flex justify-end">
                         <button
                             className="text-white bg-green-500 px-3 py-1 ml-4 hover:bg-green-600 transition rounded disabled:opacity-50"
-                            onClick={loadWorker}
+                            onClick={ctx.loadMLWorker}
                             disabled={mlWorkerState !== 'not-loaded'}
                         >
                             {mlWorkerState === 'not-loaded' ? 'Load' : 'mlWorkerState' === "loading" ? "loading..." : "busy"}
@@ -153,7 +148,7 @@ export default function ConfigModel({ config, setConfig, onClose, onRun, workerS
                     <div className="mt-4 flex justify-end">
                         <button
                             className="text-white bg-green-500 px-3 py-1 ml-4 hover:bg-green-600 transition rounded disabled:opacity-50"
-                            onClick={mlOnRun}
+                            onClick={handleMLRun}
                             disabled={mlWorkerState !== 'embedded' && mlWorkerState !== 'ready'}
                         >
                             Run
@@ -179,7 +174,8 @@ export default function ConfigModel({ config, setConfig, onClose, onRun, workerS
                         min="1"
                         max="30"
                         step="1"
-                        onChange={handleNumEdgesChange}
+                        name="numEdges"
+                        onChange={handleChange}
                     />
                     <p className="text-white mb-6">Current number of Edges: {config.numEdges}</p>
                 </>}

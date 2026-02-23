@@ -1,11 +1,23 @@
-import React from 'react';
+import React, { useCallback } from "react";
+import { useStore } from './store.js';
+import useNodeSearch from "./hooks/useNodeSearch.js";
 
-export default function SearchModal({ searchValue, searchResults, onSearch, onResultClick, onClose, nodes }) {
+export default function SearchModal({  onBlockOpen }) {
     const handleResultClick = (result) => {
         const node = result.item;
-        onResultClick(node.position.x, node.position.y);
-        onClose();
+        onBlockOpen(node.position.x, node.position.y);
+        handleSearchClose();
     };
+    const {
+        nodes, setSearch
+    } = useStore();
+
+    const { searchValue, searchResults, fuse, handleSearch, resetSearch } = useNodeSearch(nodes);
+
+    const handleSearchClose = useCallback(() => {
+        setSearch(false);
+        resetSearch();
+    }, [resetSearch]);
 
     const handleManualSearch = () => {
         const match = nodes.find((node) => {
@@ -13,11 +25,11 @@ export default function SearchModal({ searchValue, searchResults, onSearch, onRe
         });
 
         if (match) {
-            onResultClick(match.position.x, match.position.y);
+            onBlockOpen(match.position.x, match.position.y);
         } else {
             console.log("No match found");
         }
-        onClose();
+        handleSearchClose();
     };
 
     return (
@@ -28,7 +40,7 @@ export default function SearchModal({ searchValue, searchResults, onSearch, onRe
                     type="text"
                     className="w-full bg-gray-800 border p-3 mb-4 text-white rounded"
                     defaultValue=""
-                    onChange={onSearch}
+                    onChange={handleSearch}
                     placeholder="Search notes..."
                 />
                 
@@ -56,7 +68,7 @@ export default function SearchModal({ searchValue, searchResults, onSearch, onRe
                     </button>
                     <button
                         className="bg-gray-500 text-white px-3 py-1 ml-4 rounded hover:bg-gray-600 transition"
-                        onClick={onClose}
+                        onClick={handleSearchClose}
                     >
                         Close
                     </button>

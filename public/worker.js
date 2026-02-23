@@ -38,7 +38,7 @@ self.onmessage = async function (e) {
     const { task, model, input } = e.data;
     const data = e.data;
     const nodes = JSON.parse(data.data || "[]");
-
+    console.log(e);
     if (task === 'load') {
         // Handle the 'load' task to initialize the model
         try {

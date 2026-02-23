@@ -402,6 +402,7 @@ function normalizePositions(nodePositions, desiredCenter = { x: 50, y: 0 }) {
 }
 
 onmessage = async (e) => {
+    console.log(e.data.config);
     if (e.data.type == 'process') {
         try {
             e.data.data = typeof e.data.data === 'string' ? JSON.parse(e.data.data) : e.data.data;

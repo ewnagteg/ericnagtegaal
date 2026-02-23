@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { HashLink } from 'react-router-hash-link';
 import { useMessage } from "../MessageProvider";
+import { useStore } from './store.js';
 
 function useOutsideAlerter(ref, callback = () => { }) {
     useEffect(() => {
@@ -9,21 +10,21 @@ function useOutsideAlerter(ref, callback = () => { }) {
                 callback();
             }
         }
-        // Bind the event listener
         document.addEventListener("mousedown", handleClickOutside);
         return () => {
-            // Unbind the event listener on clean up
             document.removeEventListener("mousedown", handleClickOutside);
         };
     }, [ref]);
 }
 
 
-export default function Notepadnav({ newNote, saveNotes, searchNotes, updateNodes }) {
+export default function Notepadnav({ newNote, saveNotes, updateNodes }) {
     const [hamburgToggle, setHamburgToggle] = useState(false);
     const wrapperRef = useRef(null);
     const { setMessage } = useMessage();
-
+    const {
+        setSearch
+    } = useStore();
     useOutsideAlerter(wrapperRef, () => { setHamburgToggle(false) });
     return (
         <header className="bg-gray-800 md:sticky top-0 z-10">
@@ -75,7 +76,7 @@ export default function Notepadnav({ newNote, saveNotes, searchNotes, updateNode
                                 </li>
                                 <li>
                                     <button className="mr-5 hover:text-white"
-                                        onClick={() => { searchNotes() }}>
+                                        onClick={() => { setSearch(true) }}>
                                         Search
                                     </button>
                                 </li>
@@ -118,7 +119,7 @@ export default function Notepadnav({ newNote, saveNotes, searchNotes, updateNode
                             Save Notes
                         </button>
                         <button className="mr-5 hover:text-white"
-                            onClick={() => { searchNotes() }}>
+                            onClick={() => { setSearch(true) }}>
                             Search
                         </button>
                         <button className="mr-5 hover:text-white"

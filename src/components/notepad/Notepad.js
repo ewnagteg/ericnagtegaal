@@ -3,9 +3,7 @@ import {
     Background,
     Controls,
     ReactFlow,
-    useNodesState,
     useReactFlow,
-    useEdgesState,
     useOnSelectionChange,
     addEdge,
     MarkerType
@@ -17,12 +15,8 @@ import { useMessage } from "../MessageProvider.js";
 import SearchModal from "./SearchModal.js";
 import EditNodeModel from "./EditNodeModel.js";
 import ConfigModel from "./ConfigModel.js";
-import useNodeSearch from "./hooks/useNodeSearch.js";
-import useWorkerManager from "./hooks/useWorkerManager.js";
-import useMLWorkerManager from "./hooks/useMLWorkerManager.js";
 import useNotesData from "./hooks/useNotesData.js";
-const initialNodes = [
-];
+import { useStore } from './store.js';
 
 const defaultEdgeOptions = {
     markerEnd: {
@@ -36,35 +30,39 @@ export default function Notepad() {
     const { getAccessTokenSilently, isAuthenticated } = useAuth0();
     const { setMessage } = useMessage();
     const { setViewport } = useReactFlow();
+    
+    const {
+        nodes, edges, onNodesChanges, onEdgesChange,
+        configMenu, setConfigMenu, setNodes, setEdges, search, setSearch
+    } = useStore();
+
     const [selectedEdges, setSelectedEdges] = useState([]);
-    const [selectedNode, setSelectedNode] = useState(null);
-    const [search, setSearch] = useState(false);
-    const [nodes, setNodes, onNodesChanges] = useNodesState(initialNodes);
-    const [edges, setEdges, onEdgesChange] = useEdgesState([]);
-    const [config, setConfig] = useState({ k: 2, lambda: 0.05, steps: 10, alpha: 6 });
-    const [configMenu, setConfigMenu] = useState(false);
+    const selectedNode = useStore((state) => state.selectedNode);
+    const setSelectedNode = useStore((state) => state.setSelectedNode);
 
-    const [embeddings, setEmbeddings] = useState([]);
-
-    const { searchValue, searchResults, fuse, handleSearch, resetSearch } = useNodeSearch(nodes);
-    const { workerState, updatePositions, updatedEdges } = useWorkerManager(setNodes, setEdges, config, embeddings);
-    const { mlWorkerState, mlUpdatePositions, loadWorker } = useMLWorkerManager(setNodes, config, setEmbeddings);
-    const { saveNotes, loadNotes } = useNotesData(nodes, edges, getAccessTokenSilently, setMessage);
+    const { saveNotes, loadNotes } = useNotesData(getAccessTokenSilently, setMessage);
     const stateRef = useRef({}); // needed for capturing keys
 
+    useEffect(() => {
+        const handleKeyDown = (event) => {
+            const state = useStore.getState(); // Fresh state without refs!
 
-
-    const handleDelete = (nodeId) => {
-        setNodes((prevNodes) => prevNodes.filter((node) => node.id !== nodeId));
-    };
-
-    const handleApply = (updatedNode) => {
-        setNodes((prevNodes) =>
-            prevNodes.map((node) =>
-                node.id === updatedNode.id ? { ...node, data: updatedNode.data } : node
-            )
-        );
-    };
+            if (event.key === "Delete" || event.key === "Backspace") {
+                setEdges((eds) => eds.filter(e => !state.selectedEdges.includes(e.id)));
+            } else if (event.key === "Escape") {
+                if (state.configMenu) setConfigMenu(false);
+                if (state.search) setSearch(false);
+                if (state.selectedNode) setSelectedNode(null);
+            } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+                if (!state.search && !state.configMenu && !state.selectedNode) {
+                    event.preventDefault();
+                    setSearch(true);
+                }
+            }
+        };
+        document.addEventListener("keydown", handleKeyDown);
+        return () => document.removeEventListener("keydown", handleKeyDown);
+    }, []);
 
     useOnSelectionChange({
         onChange: (({ nodes, edges }) => {
@@ -82,7 +80,6 @@ export default function Notepad() {
     }, [search, configMenu, selectedNode, selectedEdges]);
 
     useEffect(() => {
-        // Set the message only when the component is first mounted
         setMessage(
             <div>
                 <h2 className="text-lg font-bold">About</h2>
@@ -138,11 +135,10 @@ export default function Notepad() {
     }, [setEdges]);
 
 
-    // sets the selected node, this will display the edit node UI
-    const onNodeClick = useCallback((event, node) => {
-        setSelectedNode(node);
-    }, []);
+    
 
+    const onNodeClick = useStore((state) => state.onNodeClick);
+    
     // this sets the viewport to center on the given x and y coordinates
     // this allows search results to center relevant node
     const onBlockOpen = useCallback((x, y) => {
@@ -167,39 +163,14 @@ export default function Notepad() {
         setSelectedNode(newNode);
     }, [nodes.length]);
 
-    const searchNotes = useCallback(() => {
-        setSearch(true);
-    }, []);
-
+   
     const updateNodes = useCallback(() => {
         setConfigMenu(true);
     }, []);
 
-    const handleConfigClose = useCallback(() => {
-        setConfigMenu(false);
-    }, []);
-
-    const handleConfigRun = useCallback(() => {
-        setConfigMenu(false);
-        updatePositions(nodes);
-    }, [updatePositions]);
-
-    const handleMLRun = useCallback(() => {
-        mlUpdatePositions(nodes);
-    }, [mlUpdatePositions]);
-
-    const handleEdgeUpdate = useCallback(() => {
-        setConfigMenu(false);
-        updatedEdges(edges, nodes);
-    }, [mlUpdatePositions]);
-
-    const handleSearchClose = useCallback(() => {
-        setSearch(false);
-        resetSearch();
-    }, [resetSearch]);
 
     return (<main className="text-gray-400 bg-gray-900 body-font">
-        <Notepadnav newNote={newNote} saveNotes={saveNotes} searchNotes={searchNotes} updateNodes={updateNodes} />
+        <Notepadnav newNote={newNote} saveNotes={saveNotes} updateNodes={updateNodes} />
         <div style={{ width: "100vw", height: "100vh" }}>
             {/* react flow component - displays actual nodes */}
             <ReactFlow nodes={nodes}
@@ -215,34 +186,16 @@ export default function Notepad() {
             {/* allows config of k means */}
             {configMenu && (
                 <ConfigModel
-                    config={config}
-                    setConfig={setConfig}
-                    onClose={handleConfigClose}
-                    onRun={handleConfigRun}
-                    workerState={workerState}
-                    mlWorkerState={mlWorkerState}
-                    mlOnRun={handleMLRun}
-                    loadWorker={loadWorker}
-                    updatedEdges={handleEdgeUpdate}
                 />
             )}
             {/* search ui */}
             {search && !selectedNode && (
                 <SearchModal
-                    searchValue={searchValue}
-                    searchResults={searchResults}
-                    onSearch={handleSearch}
-                    onResultClick={onBlockOpen}
-                    onClose={handleSearchClose}
-                    nodes={nodes}
+                    onBlockOpen={onBlockOpen}
                 />
             )}
             {selectedNode && (
                 <EditNodeModel
-                    selectedNode={selectedNode}
-                    setSelectedNode={setSelectedNode}
-                    onDelete={handleDelete}
-                    onApply={handleApply}
                 />
             )}
         </div>
