@@ -50,7 +50,7 @@ export const useStore = create((set, get) => ({
     setSelectedNode: (selectedNode) => set({ selectedNode: selectedNode }),
     setSelectedEdges: (ids) => set({ selectedEdges: ids }),
 
-    onNodesChange: (changes) => {
+    onNodesChanges: (changes) => {
         set({
             nodes: applyNodeChanges(changes, get().nodes),
         });
